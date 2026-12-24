@@ -1,0 +1,7 @@
+Kassettdäcket: komponenter och licenser
+
+Emulatorkärna: chips, (c) Andre Weissflog, zlib-licens, ändrad. https://github.com/floooh/chips
+Spectrum-ROM: (c) Amstrad, spridning tillåten med emulatorer, upphovsrätten kvarstår.
+C64-ROM: MEGA65 OpenROMs, LGPL-3.0. https://github.com/MEGA65/open-roms
+QR-kod: qrcode-generator av Kazuhiko Arase, MIT.
+Typsnitt: Press Start 2P och Atkinson Hyperlegible, SIL Open Font License.

@@ -1,0 +1,398 @@
+<!DOCTYPE html>
+<html lang="sv"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Kassettdäcket</title>
+<meta name="claude:search" content="Emulator för ZX Spectrum 48K och Commodore 64 som körs i webbläsaren. Lägg till egna band-, disk- och snapshotfiler som sparas i webbläsaren och startas från en meny. Har styrspak, tangentbord på skärmen, handkontroll och sparlägen. Retrospel, 8-bitars hemdator.">
+<link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="icon-180.png"><link rel="icon" href="icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Kassettdäck"><meta name="theme-color" content="#141416">
+<style>@font-face{font-family:"Press Start 2P";src:url(pixel.woff2)}@font-face{font-family:"Atkinson Hyperlegible";src:url(text400.woff2)}@font-face{font-family:"Atkinson Hyperlegible";font-weight:700;src:url(text700.woff2)}</style>
+<style>
+:root{color-scheme:dark;--case:#141416;--case2:#0a0a0b;--ink:#f4f4f2;--dim:#b4b8bd;--key:#59636c;--keyd:#2c3339;--hot:#ffe600;--on:#111;--line:#34373c;--paper:#d7d7d7;--pink:#111;--sel:#00e5e5;--L1:#d70000;--L2:#00d7d7;--L3:#d7d700;--L4:#0000d7;--ar:1.3077}
+:root[data-m=c64]{--case:#5d5546;--case2:#3d372c;--ink:#fffaf0;--dim:#e6ddca;--key:#3a2f28;--keyd:#1b1410;--hot:#a9e6ff;--on:#17112f;--line:#857a66;--paper:#2e2c9b;--pink:#d6d4ff;--sel:#706deb;--L1:#9b3a2e;--L2:#6fc6cf;--L3:#c9d487;--L4:#2e2c9b;--ar:1.4604}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html{background:var(--case2)}body{margin:0;min-height:100vh;background:linear-gradient(var(--case),var(--case2)) fixed;color:var(--ink);font:16px/1.5 "Atkinson Hyperlegible",Verdana,sans-serif;overflow-x:clip;-webkit-text-size-adjust:100%}
+h1,h2,.pix{font-family:"Press Start 2P","Courier New",monospace;line-height:1.35;margin:0;font-weight:400}
+button,select,input,.file{font:inherit;color:inherit;border-radius:7px;touch-action:manipulation}
+button,select,.file{min-height:44px;padding:8px 14px;color:#fff;background:var(--key);border:0;box-shadow:inset 0 1px 0 #ffffff40,0 4px 0 var(--keyd);cursor:pointer}
+button:active,.file:active{transform:translateY(3px);box-shadow:inset 0 1px 0 #ffffff20,0 1px 0 var(--keyd)}
+button[aria-pressed=true],.file{background:var(--hot);color:var(--on)}
+:focus-visible,.file:focus-within{outline:3px solid var(--sel);outline-offset:2px}
+[hidden]{display:none!important}a{color:var(--hot)}
+.wrap{max-width:1500px;margin:auto;padding-inline:16px}
+.ink{display:grid;grid-template-columns:repeat(8,1fr);height:10px}.ink i:nth-child(1){background:#0000d7}.ink i:nth-child(2){background:#d70000}.ink i:nth-child(3){background:#d700d7}.ink i:nth-child(4){background:#00d700}.ink i:nth-child(5){background:#00d7d7}.ink i:nth-child(6){background:#d7d700}.ink i:nth-child(7){background:#fff}.ink i:nth-child(8){background:#000}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+header .wrap{display:flex;flex-wrap:wrap;gap:12px 24px;align-items:center;justify-content:space-between;padding-block:14px}
+h1{font-size:clamp(19px,3.2vw,30px)}
+.sw{display:flex;gap:8px}.sw button{font-family:"Press Start 2P",monospace;font-size:12px}
+main{padding-top:18px;display:grid;grid-template-columns:minmax(0,1fr) minmax(280px,350px);gap:22px;align-items:start}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr)}}
+#tv{position:relative;width:min(100%,calc((100vh - 190px)*var(--ar)));min-width:min(100%,480px);margin:auto;background:#000;border-radius:10px;padding:10px;touch-action:manipulation}
+#tv:focus{outline:2px solid var(--sel);outline-offset:2px}
+#tv canvas{display:block;width:100%;aspect-ratio:var(--ar);image-rendering:pixelated;image-rendering:crisp-edges;image-rendering:pixelated;border-radius:3px}
+/* border stripes while a tape loads */
+.load #tv,.play.load #stage{background:repeating-linear-gradient(var(--L3) 0 7px,var(--L4) 7px 14px,var(--L3) 14px 17px,var(--L4) 17px 28px);animation:tape .22s steps(4) infinite}@keyframes tape{to{background-position:0 28px}}
+#tv:fullscreen{display:grid;place-items:center;border-radius:0;padding:0;width:100vw}
+#tv:fullscreen canvas{width:min(100vw,calc(100vh*var(--ar)));border-radius:0}
+#msg{position:absolute;left:0;right:0;bottom:24px;margin:auto;width:fit-content;max-width:90%;background:#000d;color:#fff;padding:8px 14px;border-radius:6px;text-align:center;pointer-events:none}
+#msg i{display:block;height:6px;margin-top:6px;background:#444}#msg i b{display:block;height:100%;background:var(--hot);width:0}
+#now{display:flex;gap:6px 14px;flex-wrap:wrap;align-items:baseline;margin:16px 0 10px}#now h2{font-size:17px}#now p{margin:0;color:var(--dim);flex-basis:100%}
+.bar{display:flex;flex-wrap:wrap;gap:12px 8px}.bar label{display:flex;align-items:center;gap:8px;color:var(--dim)}
+#pad{display:none;justify-content:space-between;align-items:center;margin-top:14px;user-select:none;-webkit-user-select:none;touch-action:none}
+@media(pointer:coarse){#pad{display:flex}}
+#cross{width:156px;height:156px;border-radius:50%;background:var(--case2);box-shadow:inset 0 2px 6px #000,0 1px 0 #ffffff26}#cross svg{width:100%;height:100%;display:block}
+#fire{width:112px;height:112px;border-radius:50%;background:#d8202a;color:#fff;font:400 15px "Press Start 2P",monospace;box-shadow:inset 0 3px 0 #ffffff55,0 6px 0 #6d0c12}
+#fire:active{box-shadow:inset 0 1px 0 #ffffff33,0 2px 0 #6d0c12;transform:translateY(4px)}
+@media(max-width:860px){main{gap:18px}section[aria-label="Skärm"]{margin-inline:-16px}#tv{border-radius:0;padding:4px 0;min-width:0;width:100%}#pad,#now,.bar,#quick{margin-inline:16px}}
+#quick{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}#quick:empty{display:none}#tools{display:none}
+#cross,#fire,#quick button,#kb button{touch-action:none;-webkit-touch-callout:none;user-select:none;-webkit-user-select:none}
+/* play mode: landscape stage, rotated by CSS when the phone itself stays upright */
+html.play,html.play body{overflow:hidden}
+html.play #stage{--W:100vw;--H:100vh;--W:100dvw;--H:100dvh;--side:minmax(108px,1fr);position:fixed;top:0;left:0;z-index:9;width:var(--W);height:var(--H);background:#000;display:grid;grid-template:auto minmax(0,1fr)/var(--side) minmax(0,calc(var(--H)*var(--ar))) var(--side);touch-action:none;overscroll-behavior:none;user-select:none;-webkit-user-select:none}
+@media(orientation:portrait){html.play #stage{--W:100vh;--H:100vw;--W:100dvh;--H:100dvw;transform:rotate(90deg);transform-origin:0 0;left:100vw}html.play.flip #stage{transform:rotate(-90deg);left:0;top:100vh;top:100dvh}}
+.play #tv{grid-area:1/2/3/3;align-self:center;width:100%;min-width:0;padding:0;margin:0;border-radius:0;outline:0!important}
+.play #tv canvas{border-radius:0}
+.play #tools{position:relative;z-index:3;grid-area:1/1;display:flex;flex-wrap:wrap;gap:8px 6px;padding:8px 6px;align-content:flex-start}.play #quick{grid-area:1/3;margin:0;padding:8px 6px;justify-content:flex-end;align-content:flex-start;gap:8px 6px;position:relative;z-index:3}
+.play #tools button,.play #quick button{padding:4px 9px;font-size:14px;min-width:44px}
+@media(orientation:landscape){.play #p-flip{display:none}}
+.play #pad{display:contents}.play #cross{grid-area:2/1;place-self:end center;margin-bottom:10px;width:min(100% - 6px,150px);height:auto;aspect-ratio:1}.play #fire{grid-area:2/3;place-self:end center;margin-bottom:24px;width:min(100% - 14px,116px);height:auto;aspect-ratio:1;padding:0}
+.play #kb{position:absolute;left:0;right:0;bottom:0;margin:0;z-index:2;border-radius:0;padding:4px 6px;background:none}.play #kb div{margin-bottom:3px;padding:0}.play #kb button{min-height:min(40px,calc(var(--H)*.115));background:color-mix(in srgb,var(--key) 45%,transparent);box-shadow:none;text-shadow:0 0 3px #000,0 0 3px #000}.play #kb button[aria-pressed=true]{background:var(--hot);text-shadow:none}.play #kb small,.play #kb em{display:none}
+#kb{margin:16px auto 0;padding:14px 10px 10px;max-width:900px;background:var(--case2);border-radius:10px;user-select:none;-webkit-user-select:none;touch-action:none}
+#kb div{display:flex;gap:clamp(4px,.9vw,10px);margin-bottom:11px}#kb button{position:relative;flex:1 1 0;padding:4px 2px;min-height:44px;font-size:16px;font-weight:700;overflow:hidden;line-height:1.1}#kb button.w{flex-grow:1.5;font-size:13px}
+#kb small{display:block;font-size:11px;font-weight:400}#kb em{position:absolute;right:5px;top:3px;font:700 11px/1.2 "Atkinson Hyperlegible",sans-serif;color:#ffd0c8}
+@media(min-width:700px){#kb div:nth-child(2){padding-left:3%}#kb div:nth-child(3){padding-left:5%}}@media(min-width:700px){html:not(.play) #kb button:has(small){text-align:left;padding-left:9px}}@media(max-width:699px){#kb small,#kb em{display:none}}
+</style>
+<header><div class="wrap"><h1>Kassettdäcket</h1>
+<div class="sw" role="group" aria-label="Välj dator"><button id="m-zx" aria-pressed="true">Spectrum 48K</button><button id="m-c64" aria-pressed="false">Commodore 64</button></div></div></header><div class="ink" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+<main class="wrap">
+<section aria-label="Skärm">
+ <div id="stage">
+ <div id="tools"><button id="p-exit">Stäng</button><button id="p-pause" aria-pressed="false">Paus</button><button id="p-kb" aria-pressed="false">ABC</button><button id="p-flip">Vänd</button></div>
+ <div id="tv" tabindex="0" role="application" aria-label="Datorns skärm. Klicka här för att styra med tangentbordet."><canvas id="cv" width="320" height="256"></canvas><div id="msg" role="status">Startar…</div></div>
+ <div id="quick" role="group" aria-label="Tangenter för spelet"></div>
+ <div id="pad"><div id="cross" aria-label="Styrkors"><svg viewBox="0 0 100 100"><g fill="var(--key)" stroke="var(--line)"><path d="M36 8h28v28h28v28H64v28H36V64H8V36h28z"/></g><g fill="var(--ink)"><path d="M50 14l8 10H42zM50 86l8-10H42zM14 50l10-8v16zM86 50l-10-8v16z"/></g></svg></div><button id="fire">Eld</button></div>
+ <div id="kb" hidden></div>
+ </div>
+ <div id="now"><h2 id="n-t">Spectrum 48K</h2><span id="n-b"></span><p id="n-h">Lägg till och välj ett spel i listan, eller skriv egna program i BASIC.</p></div>
+ <div class="bar">
+  <button id="b-pause" aria-pressed="false">Paus</button><button id="b-reset">Starta om</button><button id="b-save">Spara läge</button><button id="b-load">Ladda läge</button>
+  <button id="b-sound" aria-pressed="true">Ljud</button><button id="b-full">Helskärm</button><button id="b-kb" aria-pressed="false">Tangentbord</button>
+  <label for="joy">Pilar och mellanslag <select id="joy"></select></label>
+ </div>
+</section>
+<style>
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+html.play #stage{padding:0 env(safe-area-inset-right) 0 env(safe-area-inset-left)}
+@media(orientation:portrait){html.play #stage{padding:0 env(safe-area-inset-bottom) 0 env(safe-area-inset-top)}html.play.flip #stage{padding:0 env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}}
+#guide{border:0;padding:0;margin:auto;width:min(760px,calc(100% - 24px));max-height:calc(100dvh - 24px);overflow:auto;background:var(--paper);color:#111;border-radius:8px}#guide::backdrop{background:#000d}
+#guide .in{padding:22px}#guide h2{font-size:17px;margin-bottom:18px}#guide p{margin:0 0 12px}
+#guide ol{list-style:none;margin:0;padding:0;counter-reset:n;display:grid;gap:14px}#guide li{counter-increment:n;display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;align-items:center;font-size:17px;line-height:1.4}
+#guide li::before{content:counter(n);display:grid;place-items:center;height:44px;background:#111;color:#ffe600;font:400 17px "Press Start 2P",monospace}
+#guide svg.i{width:26px;height:26px;vertical-align:-6px;fill:none;stroke:#0a5fd0;stroke-width:2}
+#guide .two{display:grid;grid-template-columns:minmax(0,1fr) 230px;gap:24px;align-items:center}#guide .qr{background:#fff;padding:10px}#guide .qr svg{display:block;width:100%;height:auto}#guide .qr p{margin:6px 0 0;font-size:13px;overflow-wrap:anywhere;text-align:center}
+@media(max-width:620px){#guide .two{grid-template-columns:minmax(0,1fr)}#guide .qr{max-width:240px;margin:auto}}
+#guide .big{display:block;width:100%;min-height:60px;margin-top:20px;font-size:19px;font-weight:700;background:#ffe600;color:#111}#guide .alt{display:block;width:100%;margin-top:14px;background:none;box-shadow:none;color:#111;text-decoration:underline}
+#off{margin:0 0 12px;padding:8px 12px;background:#111;color:#fff}
+#lib{background:var(--paper);color:var(--pink);border-radius:6px;padding:14px;max-height:calc(100vh - 32px);overflow:auto}
+@media(max-width:860px){#lib{max-height:none}}
+#lib h2{font-size:13px;margin-bottom:12px}
+#find{width:100%;min-height:44px;padding:8px 12px;background:#fff;color:#111;border:2px solid #111;border-radius:0;font-size:16px}#find::placeholder{color:#555}
+#add{display:flex;gap:10px;margin:10px 0 14px}.file{display:grid;place-items:center;position:relative;flex:1;text-align:center;font-weight:700}.file input{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%}
+#list{display:grid;grid-template-columns:repeat(auto-fill,minmax(138px,1fr));gap:12px;margin:0;padding:0;list-style:none}
+#list li{position:relative}
+#list .g{width:100%;height:100%;padding:0;text-align:left;background:#000;color:#fff;border-radius:0;box-shadow:none;overflow:hidden;display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
+#list img,.tape{width:100%;aspect-ratio:4/3;object-fit:cover;image-rendering:pixelated;display:block;background:#000}
+.tape{display:grid;place-items:center;font:400 20px "Press Start 2P",monospace;color:#ffe600}
+#list b{padding:8px 10px 0;line-height:1.2;overflow-wrap:anywhere}#list small{padding:2px 10px 10px;font-size:13.5px;line-height:1.35;color:#d0d0d0}
+#list .g[aria-current=true]{background:var(--sel);color:#000;outline:4px solid var(--sel)}#list .g[aria-current=true] small{color:#000}
+#list .x{position:absolute;top:4px;right:4px;width:44px;padding:0;background:#000c;color:#fff}
+#err{background:#fff;color:#8a0f0f;padding:8px 12px;border-radius:6px;margin:0 0 12px}
+</style>
+<aside id="lib" aria-label="Spel"><h2 id="l-t">Spel</h2>
+ <input id="find" type="search" placeholder="Sök spel" aria-label="Sök spel">
+ <div id="add"><label class="file">Lägg till egna spel<input id="files" type="file" multiple aria-label="Lägg till egna spel"></label></div>
+ <button id="box" style="width:100%;margin-bottom:16px" hidden>Flytta till telefonen</button>
+ <p id="off" role="status">Förbereder offline…</p>
+ <p id="err" role="alert" hidden></p>
+ <ul id="list"></ul></aside>
+</main>
+<style>
+footer{margin-top:36px;background:#0005;padding-block:26px 40px}
+footer .wrap{display:grid;grid-template-columns:repeat(auto-fit,minmax(280px,1fr));gap:26px}
+footer h2{font-size:13px;margin-bottom:10px}footer p{margin:0 0 10px;max-width:62ch}footer ul{margin:0;padding-left:18px;font-size:14.5px}
+.row{display:flex;flex-wrap:wrap;gap:8px}.row .file{flex:1 1 180px}
+</style>
+<footer><div class="wrap">
+<section><h2>Egna spel</h2><p>Spectrum: .tap, .tzx, .z80 och .sna. Commodore 64: .prg, .p00, .d64, .t64, .tap och .crt. Zip-filer packas upp automatiskt, även när varje spel ligger i en egen zip. Styrningen du väljer sparas för varje eget spel. Du kan också släppa filerna på sidan.</p><p>Filerna sparas bara i den här webbläsaren och skickas ingenstans.</p><p>Diskettspel med egna snabbladdare fungerar inte. Pröva en version i .prg-format av samma spel.</p></section>
+<section><h2>Original-ROM för C64</h2><p id="romtext"></p><div class="row"><label class="file">Välj ROM-filer<input id="roms" type="file" multiple aria-label="Välj ROM-filer"></label><button id="romreset" hidden>Använd de fria igen</button></div></section>
+<section><h2>Tack till</h2><p>Emulatorkärna: chips av Andre Weissflog (zlib), ändrad för den här appen. C64-ROM: MEGA65 OpenROMs (LGPL-3.0). Spectrum-ROM: © Amstrad, som vänligt har gett tillstånd till spridning men behåller upphovsrätten.</p></section>
+</div></footer>
+<script src="emu.js"></script><script src="data.js"></script><script src="games.js"></script>
+<script>
+{
+const $ = i => document.getElementById(i), root = document.documentElement;
+const un64 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const store = { get: (k, d) => { try { return localStorage.getItem(k) ?? d; } catch { return d; } }, set: (k, v) => { try { localStorage.setItem(k, v); } catch {} } };
+const NAMES = { zx: 'Spectrum 48K', c64: 'Commodore 64' };
+
+/* ---------- IndexedDB: own games, save states, ROMs ---------- */
+const dbp = new Promise(ok => { try { const r = indexedDB.open('kassett', 1); r.onupgradeneeded = () => ['files', 'states', 'roms'].forEach(s => r.result.createObjectStore(s)); r.onsuccess = () => ok(r.result); r.onerror = () => ok(null); } catch { ok(null); } });
+const db = async (s, mode, f) => { const d = await dbp; if (!d) return; return new Promise((ok, no) => { const t = d.transaction(s, mode), r = f(t.objectStore(s)); t.oncomplete = () => ok(r.result); t.onerror = t.onabort = () => no(t.error); }); };
+const dbGet = (s, k) => db(s, 'readonly', o => o.get(k)), dbAll = s => db(s, 'readonly', o => o.getAll()), dbPut = (s, k, v) => db(s, 'readwrite', o => o.put(v, k)), dbDel = (s, k) => db(s, 'readwrite', o => o.delete(k));
+
+let emu, own = [], machine = 'zx', game = null, paused = false, sound = store.get('sound', '1') === '1', msgT = 0;
+const say = (t, ms = 2500) => { $('msg').hidden = !t; $('msg').textContent = t || ''; clearTimeout(msgT); if (t && ms) msgT = setTimeout(() => $('msg').hidden = true, ms); };
+const fail = t => { $('err').hidden = !t; $('err').textContent = t || ''; if (t) $('err').scrollIntoView({ block: 'nearest' }); };
+
+/* ---------- joystick and keyboard ---------- */
+const MODES = { zx: [['kemp', 'Kempston'], ['sinc', 'Sinclair 67890'], ['qaop', 'QAOP + mellanslag'], ['cur', 'Vanliga piltangenter']], c64: [['p2', 'Styrspak port 2'], ['p1', 'Styrspak port 1'], ['wasd', 'WASD + Enter'], ['cur', 'Vanliga piltangenter']] };
+const ORDER = ['up', 'down', 'left', 'right', 'fire'];
+const JKEYS = { sinc: ['9', '8', '6', '7', '0'], qaop: ['q', 'a', 'o', 'p', ' '], wasd: ['W', 'S', 'A', 'D', '\r'] };
+const ownFire = () => ['qaop', 'cur', 'wasd'].includes(mode()) || (mode() === 'kemp' && !!(game && game.pick));   // no extra Space: fire is a key already, or the menu rejects two keys at once
+// Many Spectrum menus wait for a key that selects the joystick. Press it for the player.
+function pick() { const e = emu, k = game && game.pick; if (!k || mode() !== 'kemp' || e.busy) return; e.x.key(k, 1); setTimeout(() => e.x.key(k, 0), 120); }
+const src = { key: new Set(), pad: new Set(), gp: new Set() }; let prev = new Set();
+const mode = () => $('joy').value;
+function applyJoy() {
+  if (!emu) return;
+  const s = new Set([...src.key, ...src.pad, ...src.gp]), md = mode();
+  if (JKEYS[md]) ORDER.forEach((d, i) => { if (s.has(d) !== prev.has(d)) emu.x.key(JKEYS[md][i].charCodeAt(0), s.has(d) ? 1 : 0); });
+  else if (md === 'cur') ORDER.forEach((d, i) => { if (s.has(d) !== prev.has(d)) emu.x.key([11, 10, 8, 9, 32][i], s.has(d) ? 1 : 0); });
+  else { const bit = machine === 'zx' ? [8, 4, 2, 1, 16] : [1, 2, 4, 8, 16]; let v = 0; ORDER.forEach((d, i) => { if (s.has(d)) v |= bit[i]; }); emu.x.joy(md === 'p2' ? 0 : v, md === 'p2' ? v : 0); }
+  prev = s;
+}
+function fillJoy() { $('joy').innerHTML = MODES[machine].map(([v, t]) => `<option value="${v}">${t}</option>`).join(''); const s = store.get('joy-' + machine, ''); if (MODES[machine].some(m => m[0] === s)) $('joy').value = s; }
+const ARROW = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+const SPECIAL = { zx: { Enter: [13], Backspace: [12], ShiftLeft: [14], ShiftRight: [14], ControlLeft: [15], ControlRight: [15], AltLeft: [15], Escape: [14, 32] },
+  c64: { Enter: [13], Backspace: [1], ShiftLeft: [17], ShiftRight: [17], ControlLeft: [14], AltLeft: [15], Escape: [3], Home: [12], PageUp: [255], F1: [241], F2: [242], F3: [243], F4: [244], F5: [245], F6: [246], F7: [247], F8: [248] } };
+const SYM = { zx: ':?/<>!@#$%_)(\'&";=+-^.,*', c64: '+-.:@,*;=/!"#$%&\'()<>[]?' };
+const held = new Map();
+function codes(e) {
+  const sp = SPECIAL[machine][e.code]; if (sp) return sp;
+  if (e.key.length === 1 && SYM[machine].includes(e.key)) return [e.key.charCodeAt(0)];
+  if (/^[a-z]$/i.test(e.key)) return [(machine === 'zx' ? e.key.toLowerCase() : e.key.toUpperCase()).charCodeAt(0)];
+  if (/^Digit\d$/.test(e.code)) return [e.code.charCodeAt(5)];
+  if (/^\d$/.test(e.key)) return [e.key.charCodeAt(0)];
+}
+$('tv').addEventListener('keydown', e => {
+  if (!emu || e.metaKey || e.code === 'Tab') return;
+  const d = ARROW[e.code] || (e.code === 'Space' && 'fire');
+  if (d) { e.preventDefault(); if (!e.repeat) { pick(); src.key.add(d); applyJoy(); if (d === 'fire' && !ownFire()) emu.x.key(32, 1); } return; }
+  const c = codes(e); if (!c) return; e.preventDefault(); if (held.has(e.code)) return;
+  if (c.length === 1 && SYM[machine].includes(String.fromCharCode(c[0])) && e.shiftKey) emu.x.key(machine === 'zx' ? 14 : 17, 0);
+  held.set(e.code, c); c.forEach(k => emu.x.key(k, 1));
+});
+$('tv').addEventListener('keyup', e => {
+  const d = ARROW[e.code] || (e.code === 'Space' && 'fire');
+  if (d) { src.key.delete(d); applyJoy(); if (d === 'fire' && !ownFire()) emu.x.key(32, 0); return; }
+  held.get(e.code)?.forEach(k => emu.x.key(k, 0)); held.delete(e.code);
+});
+function release(all) { src.key.clear(); if (all !== false) src.pad.clear(); if (emu) { held.forEach(c => c.forEach(k => emu.x.key(k, 0))); if (!src.pad.has('fire')) emu.x.key(32, 0); } held.clear(); applyJoy(); }
+$('tv').addEventListener('blur', () => release(false));
+$('tv').addEventListener('pointerdown', () => { $('tv').focus({ preventScroll: true }); wakeAudio(); });
+$('joy').onchange = () => { const v = mode(); release(); if (game && game.own) { game.joy = v; dbPut('files', game.id, game).catch(() => {}); } else store.set('joy-' + machine, v); };
+
+// touch pad
+const upright = matchMedia('(orientation:portrait)'), turned = () => root.classList.contains('play') && upright.matches;
+let crossId = null, fireId = null;
+const cross = e => {
+  const r = $('cross').getBoundingClientRect(); let x = (e.clientX - r.left) / r.width - .5, y = (e.clientY - r.top) / r.height - .5;
+  if (turned()) [x, y] = root.classList.contains('flip') ? [-y, x] : [y, -x];
+  ORDER.slice(0, 4).forEach(d => src.pad.delete(d));
+  if (Math.hypot(x, y) > .1) { const a = (Math.round(Math.atan2(y, x) / (Math.PI / 4)) + 8) % 8; if ([7, 0, 1].includes(a)) src.pad.add('right'); if ([1, 2, 3].includes(a)) src.pad.add('down'); if ([3, 4, 5].includes(a)) src.pad.add('left'); if ([5, 6, 7].includes(a)) src.pad.add('up'); }
+  applyJoy();
+};
+const grab = (el, e) => { try { el.setPointerCapture(e.pointerId); } catch {} };
+$('cross').onpointerdown = e => { crossId = e.pointerId; grab($('cross'), e); pick(); cross(e); };
+$('cross').onpointermove = e => { if (e.pointerId === crossId) cross(e); };
+$('cross').onpointerup = $('cross').onpointercancel = e => { if (e.pointerId !== crossId) return; crossId = null; ORDER.slice(0, 4).forEach(d => src.pad.delete(d)); applyJoy(); };
+const fireKey = v => { if (!emu) return; v ? src.pad.add('fire') : src.pad.delete('fire'); applyJoy(); if (!ownFire()) emu.x.key(32, v); };
+$('fire').onpointerdown = e => { fireId = e.pointerId; grab($('fire'), e); pick(); fireKey(1); };
+$('fire').onpointerup = $('fire').onpointercancel = e => { if (e.pointerId === fireId) { fireId = null; fireKey(0); } };
+// keep iOS from scrolling, zooming, selecting text or moving focus while playing
+for (const id of ['cross', 'fire', 'kb', 'quick']) $(id).addEventListener('touchstart', e => e.preventDefault(), { passive: false });
+$('stage').addEventListener('touchmove', e => { if (root.classList.contains('play')) e.preventDefault(); }, { passive: false });
+$('stage').addEventListener('contextmenu', e => e.preventDefault());
+for (const t of ['pointerup', 'touchend', 'click']) addEventListener(t, () => wakeAudio(), true);   // iOS only unlocks sound when a finger lifts
+function gamepad() {
+  let p; try { p = [...navigator.getGamepads()].find(Boolean); } catch {} if (!p) return;
+  const s = new Set(), a = p.axes, b = i => p.buttons[i]?.pressed;
+  if (a[1] < -.5 || b(12)) s.add('up'); if (a[1] > .5 || b(13)) s.add('down'); if (a[0] < -.5 || b(14)) s.add('left'); if (a[0] > .5 || b(15)) s.add('right'); if (b(0) || b(1) || b(2)) s.add('fire');
+  if ([...s].join() !== [...src.gp].join()) { src.gp = s; applyJoy(); }
+}
+
+/* ---------- on-screen keyboard ---------- */
+const row = s => [...s].map(c => [c, (machine === 'zx' ? c.toLowerCase() : c).charCodeAt(0)]);
+const LAY = {
+  zx: () => [row('1234567890'), row('QWERTYUIOP'), [...row('ASDFGHJKL'), ['Enter', 13]], [['Caps', 14, 1], ...row('ZXCVBNM'), ['Sym', 15, 1], ['Space', 32]], [['Break', [14, 32]], ['Delete', 12], ['"', 34], [':', 58], ['=', 61], [',', 44], ['.', 46], [';', 59]]],
+  c64: () => [[['F1', 241], ['F3', 243], ['F5', 245], ['F7', 247], ['Home', 12], ['Del', 1], ['Stop', 3], ['Rest', 255]], row('1234567890'), row('QWERTYUIOP'), [...row('ASDFGHJKL'), ['Ret', 13]], [['Shift', 17, 1], ...row('ZXCVBNM'), ['C=', 15, 1], ['Ctrl', 14, 1]], [...row('+-*/=:;,."$'), ['Space', 32]]] };
+let latched = [];
+const LEG = { 1: ['BLUE', '!'], 2: ['RED', '@'], 3: ['MAGENTA', '#'], 4: ['GREEN', '$'], 5: ['CYAN', '%'], 6: ['YELLOW', '&'], 7: ['WHITE', "'"], 8: ['', '('], 9: ['', ')'], 0: ['BLACK', '_'],
+  Q: ['PLOT', '<='], W: ['DRAW', '<>'], E: ['REM', '>='], R: ['RUN', '<'], T: ['RAND', '>'], Y: ['RETURN', 'AND'], U: ['IF', 'OR'], I: ['INPUT', 'AT'], O: ['POKE', ';'], P: ['PRINT', '"'],
+  A: ['NEW', 'STOP'], S: ['SAVE', 'NOT'], D: ['DIM', 'STEP'], F: ['FOR', 'TO'], G: ['GO TO', 'THEN'], H: ['GO SUB', '↑'], J: ['LOAD', '-'], K: ['LIST', '+'], L: ['LET', '='],
+  Z: ['COPY', ':'], X: ['CLEAR', '£'], C: ['CONT', '?'], V: ['CLS', '/'], B: ['BORDER', '*'], N: ['NEXT', ','], M: ['PAUSE', '.'] };
+const esc = t => t.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/"/g, '&quot;');
+const legend = t => { const l = machine === 'zx' && LEG[t]; return l ? `<em>${esc(l[1])}</em>${t}<small>${l[0]}&nbsp;</small>` : esc(t); };
+function drawKb() {
+  const L = LAY[machine](); latched = [];
+  $('kb').innerHTML = L.map((r, y) => '<div>' + r.map((k, x) => `<button data-k="${y},${x}" class="${k[0].length > 2 ? 'w' : ''}">${legend(k[0])}</button>`).join('') + '</div>').join('');
+  $('kb').querySelectorAll('button').forEach(b => {
+    const [y, x] = b.dataset.k.split(',').map(Number), k = L[y][x], cs = [].concat(k[1]); let down = false;
+    const up = () => { if (!down) return; down = false; cs.forEach(c => emu.x.key(c, 0)); latched.forEach(l => { emu.x.key(l.c, 0); l.b.setAttribute('aria-pressed', 'false'); }); latched = []; };
+    b.onpointerdown = e => { e.preventDefault(); if (!emu) return; wakeAudio(); b.setPointerCapture(e.pointerId);
+      if (k[2]) { const i = latched.findIndex(l => l.b === b); if (i >= 0) { emu.x.key(cs[0], 0); latched.splice(i, 1); b.setAttribute('aria-pressed', 'false'); } else { emu.x.key(cs[0], 1); latched.push({ c: cs[0], b }); b.setAttribute('aria-pressed', 'true'); } return; }
+      down = true; cs.forEach(c => emu.x.key(c, 1)); };
+    b.onpointerup = b.onpointercancel = up;
+  });
+}
+
+function drawQuick() {
+  const ks = !game ? [] : game.own ? (machine === 'zx' ? [['1', 49], ['2', 50], ['3', 51], ['S', 115], ['Space', 32], ['Enter', 13]] : [['Space', 32], ['F1', 241], ['F3', 243], ['Enter', 13]]) : game.keys || [];
+  $('quick').replaceChildren(...ks.map(([t, c]) => { const b = document.createElement('button'); b.textContent = t; b.onpointerdown = e => { e.preventDefault(); emu.x.key(c, 1); }; b.onpointerup = b.onpointercancel = b.onpointerleave = () => emu.x.key(c, 0); return b; }));
+}
+
+/* ---------- play mode ---------- */
+const phone = matchMedia('(pointer:coarse)'), flat = matchMedia('(orientation:landscape) and (max-height:520px) and (pointer:coarse)');
+function play_(on) { root.classList.toggle('play', on); if (on) scrollTo(0, 0); else showKb(false); }
+root.classList.toggle('flip', store.get('flip', '') === '1');
+$('p-flip').onclick = () => store.set('flip', root.classList.toggle('flip') ? '1' : '');
+const showKb = on => { $('kb').hidden = !on; ['b-kb', 'p-kb'].forEach(i => $(i).setAttribute('aria-pressed', on)); };
+flat.addEventListener('change', () => { if (flat.matches && game) { play_(true); } });
+
+/* ---------- sound ---------- */
+let ac, gain, at = 0;
+function wakeAudio() {
+  if (!sound) return;
+  try { if (!ac) { try { navigator.audioSession.type = 'playback'; } catch {} ac = new (window.AudioContext || window.webkitAudioContext)(); gain = ac.createGain(); gain.gain.value = .5; const hp = ac.createBiquadFilter(); hp.type = 'highpass'; hp.frequency.value = 30; hp.connect(gain); gain.connect(ac.destination); ac.input = hp; } if (ac.state !== 'running') ac.resume(); } catch {}
+}
+function play(s) {
+  if (!ac || !sound || ac.state !== 'running' || !s.length) return;
+  const t = ac.currentTime; if (at < t + .01) at = t + .06; if (at > t + .25) return;
+  const b = ac.createBuffer(1, s.length, 44100); b.copyToChannel(s, 0); const n = ac.createBufferSource(); n.buffer = b; n.connect(ac.input); n.start(at); at += s.length / 44100;
+}
+
+/* ---------- main loop ---------- */
+const cv = $('cv'), cx = cv.getContext('2d'); let last = 0, acc = 0, wasBusy = false;
+// show the picture area plus 8 pixels of border; the full border would only make the game smaller
+const CROP = { zx: [24, 24, 272, 208], c64: [28, 28, 336, 216] };
+function paint() { const v = emu.video(), [x, y, w, h] = CROP[machine]; if (cv.width !== w || cv.height !== h) { cv.width = w; cv.height = h; } cx.putImageData(new ImageData(new Uint8ClampedArray(v.data), v.w, v.h), -x, -y); }
+function crash(e) { root.classList.remove('load'); console.error(e); paused = true; $('b-pause').setAttribute('aria-pressed', 'true'); say('Spelet kraschade emulatorn. Tryck på Starta om.', 0); }
+function loop(t) {
+  requestAnimationFrame(loop);
+  const dt = Math.min(100, t - last); last = t; if (paused || document.hidden) return;
+  gamepad();
+  try {
+    if (emu.busy) {
+      const end = performance.now() + 13; do { emu.frame(); emu.x.audio_take(); } while (emu.busy && performance.now() < end);
+      acc = 0; if (!wasBusy) { root.classList.toggle('load', !!(emu.tape || emu.ctape)); say('Laddar…', 0); $('msg').insertAdjacentHTML('beforeend', '<i><b></b></i>'); }
+      const b = $('msg').querySelector('b'); if (b) b.style.width = Math.round((emu.tape ? emu.tapeProgress() : .5) * 100) + '%';
+      wasBusy = true; paint(); return;
+    }
+    if (wasBusy) { wasBusy = false; root.classList.remove('load'); if (emu.note) say(emu.note, 5000); else say(''); }
+    acc += dt; let n = 0; while (acc >= 20 && n++ < 4) { acc -= 20; emu.frame(); play(emu.audio()); } if (acc > 80) acc = 0;
+    if (n) paint();
+  } catch (e) { crash(e); }
+}
+
+/* ---------- machines, games ---------- */
+function face(m) {
+  machine = m; root.dataset.m = m; store.set('machine', m);
+  ['zx', 'c64'].forEach(k => $('m-' + k).setAttribute('aria-pressed', k === m)); fillJoy(); if (game && game.joy) $('joy').value = game.joy; drawKb(); drawQuick();
+}
+function now(t, by, h) { $('n-t').textContent = t; $('n-b').textContent = by || ''; $('n-h').textContent = h || ''; }
+function unpause() { paused = false; ['b-pause', 'p-pause'].forEach(i => { $(i).setAttribute('aria-pressed', 'false'); $(i).textContent = 'Paus'; }); }
+async function fresh() {     // a clean instance also recovers from a crash
+  const own = { basic: await dbGet('roms', 'basic').catch(() => 0), kernal: await dbGet('roms', 'kernal').catch(() => 0), chars: await dbGet('roms', 'chars').catch(() => 0) };
+  const full = own.basic && own.kernal && own.chars;
+  $('romtext').textContent = full ? 'Dina egna ROM-filer används.' : 'Appen har fria ersättnings-ROM. De klarar nästan alla maskinkodsspel, men saknar delar av BASIC. Har du original-ROM (basic, kernal och chargen) kan du välja alla tre filerna här.';
+  $('romreset').hidden = !full;
+  emu = await Emu.create(un64(CORE.wasm), { zx: un64(CORE.zx), ...(full ? own : { basic: un64(CORE.basic), kernal: un64(CORE.kernal), chars: un64(CORE.chars) }) });
+}
+async function power(m) { release(); await fresh(); game = null; face(m); emu.x.cart_set(-1, 0, 1); emu.boot(m); emu.later(m === 'zx' ? 95 : 130, () => {}); emu.busy = true; now(NAMES[m], '', 'Lägg till och välj ett spel i listan, eller skriv egna program i BASIC.'); unpause(); list(); }
+async function start(g) {
+  fail(''); wakeAudio();
+  try {
+    release(); await fresh(); const d = g.data instanceof Uint8Array ? g.data : un64(g.data), m = Emu.machineOf(g.file, d);
+    if (!m) throw Error('Okänt filformat: ' + g.file);
+    game = g; face(m); emu.load(g.file, d); emu.busy = emu.queue.length > 0; wasBusy = false; now(g.title, g.by, g.hint || 'Pilarna och mellanslag är styrspak. Byt läge i menyn om spelet inte svarar.');
+    unpause(); list(); if (phone.matches) { play_(true); if (g.kb) say('Tangentbordet finns under ABC.', 4000); } $('tv').focus({ preventScroll: true });
+    if (!root.classList.contains('play')) if ($('tv').getBoundingClientRect().top < 0 || innerWidth < 861) $('tv').scrollIntoView({ block: 'start' });
+  } catch (e) { fail(g.title + ': ' + e.message); }
+}
+function list() {
+  const q = $('find').value.trim().toLowerCase(), all = [...own, ...GAMES].filter(g => g.m === machine), hit = all.filter(g => (g.title + ' ' + (g.by || '')).toLowerCase().includes(q));
+  $('l-t').textContent = all.length ? `${all.length} spel till ${NAMES[machine]}` : NAMES[machine];
+  $('list').replaceChildren(...hit.map(g => {
+    const li = document.createElement('li'), b = document.createElement('button'); b.className = 'g'; if (game && game.id === g.id) b.setAttribute('aria-current', 'true');
+    let pic; if (g.thumb) { pic = new Image(); pic.src = g.thumb; pic.alt = ''; } else { pic = document.createElement('span'); pic.className = 'tape'; pic.textContent = g.file.split('.').pop().toUpperCase(); }
+    const t = document.createElement('b'), s = document.createElement('small'); t.textContent = g.title; s.textContent = g.text || 'Eget spel'; b.append(pic, t, s); b.onclick = () => start(g); li.append(b);
+    if (g.own) { const x = document.createElement('button'); x.className = 'x'; x.textContent = '×'; x.setAttribute('aria-label', 'Ta bort ' + g.title); let sure = false; x.onclick = async () => { if (!sure) { sure = true; x.textContent = 'Ta bort?'; x.style.width = 'auto'; x.style.padding = '0 10px'; setTimeout(() => { sure = false; x.textContent = '×'; x.style.width = ''; x.style.padding = ''; }, 3000); return; } await dbDel('files', g.id).catch(() => {}); await dbDel('states', g.id).catch(() => {}); own = own.filter(o => o !== g); list(); }; li.append(x); }
+    return li;
+  }));
+  $('find').hidden = !all.length;
+  if (!hit.length) { const p = document.createElement('li'); p.style.gridColumn = '1/-1'; p.textContent = all.length ? 'Inga spel matchar sökningen.' : 'Inga spel här än. Välj en eller flera filer, eller en zip med många spel.'; $('list').append(p); }
+}
+// opens zips, also zips inside a zip (game collections are often packed one zip per game)
+async function parts(name, data, depth = 0) {
+  if (!/\.zip$/i.test(name) || depth > 1) return [{ name, data }];
+  const out = []; for (const p of await Emu.unzip(data)) out.push(...await parts(p.name, p.data, depth + 1)); return out;
+}
+async function addFiles(fs) {
+  fail(''); const bad = []; let first = null, unsaved = false, count = 0, states = 0;
+  for (const [n, f] of fs.entries()) {
+    say(`Läser ${n + 1} av ${fs.length}…`, 0);
+    try {
+      const ps = await parts(f.name, new Uint8Array(await f.arrayBuffer())); let any = false;
+      const box = ps.find(p => p.name === 'reselada.json'), info = box ? JSON.parse(new TextDecoder().decode(box.data)) : { joy: {}, states: [] };
+      for (const p of ps) {
+        const m = Emu.machineOf(p.name, p.data); if (!m) continue; any = true;
+        const id = 'own:' + p.name, joy = info.joy[id] || own.find(o => o.id === id)?.joy;
+        const g = { id, own: true, m, file: p.name, title: p.name.replace(/\.[^.]+$/, '').replace(/_/g, ' '), data: p.data, ...(MODES[m].some(x => x[0] === joy) ? { joy } : {}) };
+        own = own.filter(o => o.id !== g.id); own.push(g); first ??= g; count++;
+        try { await dbPut('files', g.id, g); if (!await dbp) unsaved = true; } catch { unsaved = true; }
+      }
+      for (const t of info.states) { const d = ps.find(p => p.name === t.file); if (d) { any = true; try { await dbPut('states', t.id, { ver: t.ver, m: t.m, d: d.data }); states++; } catch { unsaved = true; } } }
+      if (!any) bad.push(f.name);
+    } catch (e) { bad.push(f.name + ' (' + e.message + ')'); }
+  }
+  own.sort((a, b) => a.title.localeCompare(b.title, 'sv')); say('');
+  if (count === 1 && !states) await start(first); else if (first) { if (first.m !== machine) await power(first.m); list(); }
+  if (count > 1 || states) say(count + ' spel tillagda' + (states ? ` och ${states} sparade lägen` : ''), 6000);
+  dispatchEvent(new CustomEvent('kassett-added', { detail: { count, states } }));
+  if (bad.length) fail('Kunde inte läsa: ' + bad.join(', ')); else if (unsaved) fail('Spelen går att spela nu, men webbläsaren kunde inte spara allt till nästa gång.');
+}
+window.kassett = { own: () => own, builtin: GAMES, state: id => dbGet('states', id), say, fail };   // used by offline.js
+
+/* ---------- controls ---------- */
+$('m-zx').onclick = () => power('zx'); $('m-c64').onclick = () => power('c64');
+$('b-pause').onclick = $('p-pause').onclick = () => { paused = !paused; ['b-pause', 'p-pause'].forEach(i => { $(i).setAttribute('aria-pressed', paused); $(i).textContent = paused ? 'Fortsätt' : 'Paus'; }); say(paused ? 'Pausat' : '', 0); if (!paused) $('tv').focus({ preventScroll: true }); };
+$('b-reset').onclick = () => game ? start(game) : power(machine);
+$('b-sound').onclick = () => { sound = !sound; $('b-sound').setAttribute('aria-pressed', sound); store.set('sound', sound ? '1' : '0'); wakeAudio(); };
+$('p-exit').onclick = () => play_(false);
+$('b-full').onclick = () => { if (phone.matches || !document.fullscreenEnabled) return play_(true); const p = document.fullscreenElement ? document.exitFullscreen() : $('tv').requestFullscreen?.(); if (!p) return say('Helskärm stöds inte här.'); Promise.resolve(p).then(() => $('tv').focus()).catch(() => say('Helskärm stöds inte här.')); };
+$('b-kb').onclick = $('p-kb').onclick = () => showKb($('kb').hidden);
+addEventListener('keydown', e => { if (e.code === 'Escape' && root.classList.contains('play') && !phone.matches) play_(false); });
+const slot = () => game ? game.id : 'basic:' + machine, VER = 'v' + CORE.wasm.length;
+$('b-save').onclick = async () => { if (emu.busy) return say('Vänta tills spelet har laddat.'); try { if (!await dbp) throw 0; await dbPut('states', slot(), { ver: VER, ...emu.save() }); say('Läget är sparat.'); } catch { say('Webbläsaren kunde inte spara läget.'); } $('tv').focus({ preventScroll: true }); };
+$('b-load').onclick = async () => { const s = await dbGet('states', slot()).catch(() => 0); if (!s) return say('Det finns inget sparat läge för det här spelet.'); if (s.ver !== VER || !emu.restore(s)) return say('Läget sparades i en äldre version och går inte att ladda.'); emu.busy = false; release(); unpause(); say('Läget är laddat.'); $('tv').focus({ preventScroll: true }); };
+$('find').oninput = list;
+$('files').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await addFiles(f); };
+addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]); });
+$('roms').onchange = async e => {
+  const got = {}; for (const f of e.target.files) { const b = new Uint8Array(await f.arrayBuffer()); if (b.length === 4096) got.chars = b; else if (b.length === 8192) got[b[0] === 0x94 && b[1] === 0xE3 ? 'basic' : 'kernal'] = b; else if (b.length === 16384) { got.basic = b.slice(0, 8192); got.kernal = b.slice(8192); } }
+  e.target.value = ''; if (!got.basic || !got.kernal || !got.chars) { $('romtext').textContent = 'Det behövs tre filer: basic (8 kB), kernal (8 kB) och chargen (4 kB). Välj alla på en gång.'; return; }
+  try { for (const k in got) await dbPut('roms', k, got[k]); } catch {} await power('c64');
+};
+$('romreset').onclick = async () => { for (const k of ['basic', 'kernal', 'chars']) await dbDel('roms', k).catch(() => {}); await power('c64'); };
+$('b-sound').setAttribute('aria-pressed', sound);
+
+(async (data = {}) => {
+  try {
+    own = (await dbAll('files').catch(() => [])) || []; own.sort((a, b) => a.title.localeCompare(b.title, 'sv'));
+    await power(data.m || store.get('machine', 'zx')); const g = [...own, ...GAMES].find(g => g.id === data.id); if (g) await start(g);
+    window.claude?.hot?.snapshot?.(() => ({ m: machine, id: game && game.id }));
+    requestAnimationFrame(t => { last = t; loop(t); });
+  } catch (e) { console.error(e); say('Emulatorn kunde inte starta i den här webbläsaren.', 0); }
+})(window.claude?.hot?.data ?? {});
+}
+</script><dialog id="guide" aria-labelledby="g-t"></dialog><script src="qr.js"></script><script src="offline.js"></script></body></html>
