@@ -70,7 +70,7 @@ addEventListener('load', () => setTimeout(() => {
     b.disabled = true; b.textContent = 'Packar…';
     try {
       const info = { v: 1, joy: {}, states: [] }, files = own.map(g => { if (g.joy) info.joy[g.id] = g.joy; return { name: g.file, data: g.data }; });
-      for (const g of [...own, ...K.builtin]) { const s = await K.state(g.id); if (s) { const file = `lage-${info.states.length}.state`; info.states.push({ id: g.id, ver: s.ver, m: s.m, file }); files.push({ name: file, data: s.d }); } }
+      for (const g of [...own, ...K.builtin]) { const s = await K.state(g.id); if (s) { const file = `lage-${info.states.length}.state`; info.states.push({ id: g.id, ver: s.ver, m: s.m, cart: s.cart, file }); files.push({ name: file, data: s.d }); } }
       files.push({ name: 'reselada.json', data: new TextEncoder().encode(JSON.stringify(info)) });
       const a = document.createElement('a'); a.href = URL.createObjectURL(await zip(files)); a.download = 'Reselada.zip'; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 60000);
       window.moveGuide(own.length, info.states.length);

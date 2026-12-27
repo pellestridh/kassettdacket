@@ -14,7 +14,7 @@ class Emu {
     return e;
   }
   get mem() { return new Uint8Array(this.x.memory.buffer); }
-  setRoms(r) { ['zx', 'basic', 'kernal', 'chars'].forEach((k, i) => { if (r[k]) this.mem.set(r[k], this.x.rom_ptr(i)); }); }
+  setRoms(r) { ['zx', 'basic', 'kernal', 'chars'].forEach((k, i) => { if (r[k]) this.mem.set(r[k], this.x.rom_ptr(i)); }); if (r.basic) this.x.set_free_roms(r.basic[0x7AE] === 0x20 && r.basic[0x7AF] === 0x2C ? 0 : 1); }
   put(bytes) { const p = this.x.alloc(bytes.length + 16); this.mem.set(bytes, p); return p; }
 
   boot(machine) {            // 'zx' or 'c64'
@@ -26,6 +26,7 @@ class Emu {
     if (q && --q.wait <= 0) { this.queue.shift(); q.fn(); }
     this.x.run(20000);
     if (this.tape) this._tapeWatch();
+    if (this.disk) { this.polls = this.x.drive_polls() > 150 ? (this.polls || 0) + 1 : 0; if (this.polls === 150) this.note = 'Spelet försöker läsa disketten med en egen snabbladdare, och det stöds inte. Pröva en .crt- eller .prg-version.'; }
     // "busy" means: run unthrottled and silent (start-up, typing, tape loading)
     this.busy = this.queue.some(q => q.fast) || !!(this.tape && this.x.tape_running()) || (this.ctape && !!this.x.cmotor());
   }
@@ -97,17 +98,20 @@ class Emu {
     const dv = new DataView(b.buffer, b.byteOffset, b.length);
     if (String.fromCharCode(...b.slice(0, 11)) !== 'C64 CARTRID') throw Error('Ogiltig .crt-fil.');
     const type = dv.getUint16(0x16), exrom = b[0x18], game = b[0x19];
-    if (![0, 5, 19].includes(type) || exrom) throw Error('Modultyp ' + type + ' stöds inte (vanliga 8K/16K, Ocean och Magic Desk fungerar).');
-    const at = this.x.cart_buf(); this.mem.fill(0xFF, at, at + 64 * 0x4000);
-    let i = dv.getUint32(0x10), top = 0, big = !game && type === 0;
+    if (![0, 5, 15, 17, 19, 32, 57, 60, 85].includes(type)) throw Error('Modultyp ' + type + ' stöds inte än.');
+    const at = this.x.cart_buf(); this.mem.fill(0xFF, at, at + 128 * 0x4000);
+    let i = dv.getUint32(0x10), top = 0;
     while (i + 16 <= b.length && String.fromCharCode(...b.slice(i, i + 4)) === 'CHIP') {
-      const len = dv.getUint32(i + 4), bank = dv.getUint16(i + 10) & 63, addr = dv.getUint16(i + 12), size = dv.getUint16(i + 14);
-      const d = b.subarray(i + 16, i + 16 + size); top = Math.max(top, bank + 1);
-      this.mem.set(d.subarray(0, 0x4000), at + bank * 0x4000 + (addr >= 0xA000 ? 0x2000 : 0));
-      if (type === 5 && size <= 0x2000) this.mem.set(d, at + bank * 0x4000 + 0x2000);
-      i += len;
+      const len = dv.getUint32(i + 4), bank = dv.getUint16(i + 10) & 127, addr = dv.getUint16(i + 12), size = dv.getUint16(i + 14);
+      const d = b.subarray(i + 16, i + 16 + size), o = at + bank * 0x4000; top = Math.max(top, bank + 1);
+      if (type === 5 && size <= 0x2000) { this.mem.set(d, o); this.mem.set(d, o + 0x2000); }           // Ocean banks show up in both halves
+      else if (size <= 0x1000) { const h = o + (addr >= 0xA000 ? 0x2000 : 0); this.mem.set(d, h + (addr & 0x1000)); if (!(addr & 0x1000)) this.mem.set(d, h + 0x1000); }
+      else this.mem.set(d.subarray(0, 0x4000), o + (addr >= 0xA000 ? 0x2000 : 0));
+      i += Math.max(16, len);
     }
-    this.x.cart_set(type, big || (type === 5 && !game) ? 1 : 0, top);
+    if (!top) throw Error('Modulfilen är tom.');
+    const mode = type === 32 ? 3 : type === 85 ? 2 : type === 0 || type === 5 ? (exrom ? (game ? 0 : 3) : game ? 1 : 2) : 1;
+    this.x.cart_set(type, mode, top);
     this.boot('c64');
   }
 
@@ -222,8 +226,12 @@ class Emu {
   tapeProgress() { return this.tape && this.tape.blocks.length ? this.tape.pos / this.tape.blocks.length : 0; }
 
   /* ---------- save states ---------- */
-  save() { const p = this.x.state_ptr(); return { m: this.machine, d: this.mem.slice(p, p + this.x.state_len()) }; }
-  restore(s) { if (s.m !== this.machine || s.d.length !== this.x.state_len()) return false; this.mem.set(s.d, this.x.state_ptr()); this.queue = []; return true; }
+  save() { const p = this.x.state_ptr(), c = this.x.cart_state(); return { m: this.machine, cart: [...this.mem.slice(c, c + this.x.cart_state_len())], d: this.mem.slice(p, p + this.x.state_len()) }; }
+  restore(s) {
+    if (s.m !== this.machine || s.d.length !== this.x.state_len()) return false;
+    if (s.cart && s.cart.length === this.x.cart_state_len()) this.mem.set(s.cart, this.x.cart_state());
+    const p = this.put(s.d); this.x.state_import(p); this.x.dealloc(p); this.queue = []; return true;
+  }
 
   /* ---------- zip ---------- */
   static async unzip(b) {

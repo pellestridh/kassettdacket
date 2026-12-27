@@ -41,6 +41,7 @@ main{padding-top:18px;display:grid;grid-template-columns:minmax(0,1fr) minmax(28
 #pad{display:none;justify-content:space-between;align-items:center;margin-top:14px;user-select:none;-webkit-user-select:none;touch-action:none}
 @media(pointer:coarse){#pad{display:flex}}
 #cross{width:156px;height:156px;border-radius:50%;background:var(--case2);box-shadow:inset 0 2px 6px #000,0 1px 0 #ffffff26}#cross svg{width:100%;height:100%;display:block}
+#dirs path.on{fill:var(--hot)}
 #fire{width:112px;height:112px;border-radius:50%;background:#d8202a;color:#fff;font:400 15px "Press Start 2P",monospace;box-shadow:inset 0 3px 0 #ffffff55,0 6px 0 #6d0c12}
 #fire:active{box-shadow:inset 0 1px 0 #ffffff33,0 2px 0 #6d0c12;transform:translateY(4px)}
 @media(max-width:860px){main{gap:18px}section[aria-label="Skärm"]{margin-inline:-16px}#tv{border-radius:0;padding:4px 0;min-width:0;width:100%}#pad,#now,.bar,#quick{margin-inline:16px}}
@@ -53,9 +54,10 @@ html.play #stage{--W:100vw;--H:100vh;--W:100dvw;--H:100dvh;--side:minmax(108px,1
 .play #tv{grid-area:1/2/3/3;align-self:center;width:100%;min-width:0;padding:0;margin:0;border-radius:0;outline:0!important}
 .play #tv canvas{border-radius:0}
 .play #tools{position:relative;z-index:3;grid-area:1/1;display:flex;flex-wrap:wrap;gap:8px 6px;padding:8px 6px;align-content:flex-start}.play #quick{grid-area:1/3;margin:0;padding:8px 6px;justify-content:flex-end;align-content:flex-start;gap:8px 6px;position:relative;z-index:3}
-.play #tools button,.play #quick button{padding:4px 9px;font-size:14px;min-width:44px}
+.play #tools button,.play #quick button{padding:4px 7px;font-size:14px;min-width:44px;min-height:min(44px,calc(var(--H)*.108))}
+html.play #quick{display:grid;grid-template-columns:1fr 1fr;align-content:start;justify-content:stretch;gap:min(8px,calc(var(--H)*.018)) 5px;padding:6px}html.play #quick:empty{display:none}.play #quick button{width:100%;padding:0;min-width:0;min-height:min(40px,calc(var(--H)*.105))}
 @media(orientation:landscape){.play #p-flip{display:none}}
-.play #pad{display:contents}.play #cross{grid-area:2/1;place-self:end center;margin-bottom:10px;width:min(100% - 6px,150px);height:auto;aspect-ratio:1}.play #fire{grid-area:2/3;place-self:end center;margin-bottom:24px;width:min(100% - 14px,116px);height:auto;aspect-ratio:1;padding:0}
+.play #pad{display:contents}.play #cross{grid-area:2/1;place-self:end center;margin-bottom:10px;width:min(100% - 6px,150px);height:auto;aspect-ratio:1}.play #fire{grid-area:2/3;place-self:end center;margin-bottom:min(20px,calc(var(--H)*.04));width:min(100% - 14px,116px,calc(var(--H)*.36));height:auto;aspect-ratio:1;padding:0}
 .play #kb{position:absolute;left:0;right:0;bottom:0;margin:0;z-index:2;border-radius:0;padding:4px 6px;background:none}.play #kb div{margin-bottom:3px;padding:0}.play #kb button{min-height:min(40px,calc(var(--H)*.115));background:color-mix(in srgb,var(--key) 45%,transparent);box-shadow:none;text-shadow:0 0 3px #000,0 0 3px #000}.play #kb button[aria-pressed=true]{background:var(--hot);text-shadow:none}.play #kb small,.play #kb em{display:none}
 #kb{margin:16px auto 0;padding:14px 10px 10px;max-width:900px;background:var(--case2);border-radius:10px;user-select:none;-webkit-user-select:none;touch-action:none}
 #kb div{display:flex;gap:clamp(4px,.9vw,10px);margin-bottom:11px}#kb button{position:relative;flex:1 1 0;padding:4px 2px;min-height:44px;font-size:16px;font-weight:700;overflow:hidden;line-height:1.1}#kb button.w{flex-grow:1.5;font-size:13px}
@@ -70,7 +72,7 @@ html.play #stage{--W:100vw;--H:100vh;--W:100dvw;--H:100dvh;--side:minmax(108px,1
  <div id="tools"><button id="p-exit">Stäng</button><button id="p-pause" aria-pressed="false">Paus</button><button id="p-kb" aria-pressed="false">ABC</button><button id="p-flip">Vänd</button></div>
  <div id="tv" tabindex="0" role="application" aria-label="Datorns skärm. Klicka här för att styra med tangentbordet."><canvas id="cv" width="320" height="256"></canvas><div id="msg" role="status">Startar…</div></div>
  <div id="quick" role="group" aria-label="Tangenter för spelet"></div>
- <div id="pad"><div id="cross" aria-label="Styrkors"><svg viewBox="0 0 100 100"><g fill="var(--key)" stroke="var(--line)"><path d="M36 8h28v28h28v28H64v28H36V64H8V36h28z"/></g><g fill="var(--ink)"><path d="M50 14l8 10H42zM50 86l8-10H42zM14 50l10-8v16zM86 50l-10-8v16z"/></g></svg></div><button id="fire">Eld</button></div>
+ <div id="pad"><div id="cross" aria-label="Styrkors"><svg viewBox="0 0 100 100"><g fill="var(--key)" stroke="var(--line)"><path d="M36 8h28v28h28v28H64v28H36V64H8V36h28z"/></g><g id="dirs" fill="var(--ink)"><path data-d="up" d="M50 12l9 12H41z"/><path data-d="down" d="M50 88l9-12H41z"/><path data-d="left" d="M12 50l12-9v18z"/><path data-d="right" d="M88 50l-12-9v18z"/><path data-d="left up" d="M20 20h13L20 33z"/><path data-d="right up" d="M80 20H67l13 13z"/><path data-d="left down" d="M20 80h13L20 67z"/><path data-d="right down" d="M80 80H67l13-13z"/></g></svg></div><button id="fire">Eld</button></div>
  <div id="kb" hidden></div>
  </div>
  <div id="now"><h2 id="n-t">Spectrum 48K</h2><span id="n-b"></span><p id="n-h">Lägg till och välj ett spel i listan, eller skriv egna program i BASIC.</p></div>
@@ -123,7 +125,7 @@ footer h2{font-size:13px;margin-bottom:10px}footer p{margin:0 0 10px;max-width:6
 .row{display:flex;flex-wrap:wrap;gap:8px}.row .file{flex:1 1 180px}
 </style>
 <footer><div class="wrap">
-<section><h2>Egna spel</h2><p>Spectrum: .tap, .tzx, .z80 och .sna. Commodore 64: .prg, .p00, .d64, .t64, .tap och .crt. Zip-filer packas upp automatiskt, även när varje spel ligger i en egen zip. Styrningen du väljer sparas för varje eget spel. Du kan också släppa filerna på sidan.</p><p>Filerna sparas bara i den här webbläsaren och skickas ingenstans.</p><p>Diskettspel med egna snabbladdare fungerar inte. Pröva en version i .prg-format av samma spel.</p></section>
+<section><h2>Egna spel</h2><p>Spectrum: .tap, .tzx, .z80 och .sna. Commodore 64: .prg, .p00, .d64, .t64, .tap och .crt. Zip-filer packas upp automatiskt, även när varje spel ligger i en egen zip. Styrningen du väljer sparas för varje eget spel. Du kan också släppa filerna på sidan.</p><p>Filerna sparas bara i den här webbläsaren och skickas ingenstans.</p><p>Diskettspel med egna snabbladdare fungerar inte. Pröva samma spel som .crt eller .prg. Stop på skärmen, eller Esc, är C64:ans Run/Stop.</p></section>
 <section><h2>Original-ROM för C64</h2><p id="romtext"></p><div class="row"><label class="file">Välj ROM-filer<input id="roms" type="file" multiple aria-label="Välj ROM-filer"></label><button id="romreset" hidden>Använd de fria igen</button></div></section>
 <section><h2>Tack till</h2><p>Emulatorkärna: chips av Andre Weissflog (zlib), ändrad för den här appen. C64-ROM: MEGA65 OpenROMs (LGPL-3.0). Spectrum-ROM: © Amstrad, som vänligt har gett tillstånd till spridning men behåller upphovsrätten.</p></section>
 </div></footer>
@@ -162,7 +164,8 @@ function applyJoy() {
   prev = s;
 }
 function fillJoy() { $('joy').innerHTML = MODES[machine].map(([v, t]) => `<option value="${v}">${t}</option>`).join(''); const s = store.get('joy-' + machine, ''); if (MODES[machine].some(m => m[0] === s)) $('joy').value = s; }
-const ARROW = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right' };
+const ARROW = { ArrowUp: 'up', ArrowDown: 'down', ArrowLeft: 'left', ArrowRight: 'right', Numpad8: 'up', Numpad2: 'down', Numpad4: 'left', Numpad6: 'right', Numpad7: 'left up', Numpad9: 'right up', Numpad1: 'left down', Numpad3: 'right down', Numpad0: 'fire', Numpad5: 'fire' };
+const padKeys = new Map(), dirKey = (code, d, on) => { on ? padKeys.set(code, d) : padKeys.delete(code); src.key.clear(); padKeys.forEach(v => v.split(' ').forEach(x => src.key.add(x))); };
 const SPECIAL = { zx: { Enter: [13], Backspace: [12], ShiftLeft: [14], ShiftRight: [14], ControlLeft: [15], ControlRight: [15], AltLeft: [15], Escape: [14, 32] },
   c64: { Enter: [13], Backspace: [1], ShiftLeft: [17], ShiftRight: [17], ControlLeft: [14], AltLeft: [15], Escape: [3], Home: [12], PageUp: [255], F1: [241], F2: [242], F3: [243], F4: [244], F5: [245], F6: [246], F7: [247], F8: [248] } };
 const SYM = { zx: ':?/<>!@#$%_)(\'&";=+-^.,*', c64: '+-.:@,*;=/!"#$%&\'()<>[]?' };
@@ -177,20 +180,26 @@ function codes(e) {
 $('tv').addEventListener('keydown', e => {
   if (!emu || e.metaKey || e.code === 'Tab') return;
   const d = ARROW[e.code] || (e.code === 'Space' && 'fire');
-  if (d) { e.preventDefault(); if (!e.repeat) { pick(); src.key.add(d); applyJoy(); if (d === 'fire' && !ownFire()) emu.x.key(32, 1); } return; }
+  if (d) { e.preventDefault(); if (!e.repeat) { pick(); dirKey(e.code, d, true); applyJoy(); if (d === 'fire' && !ownFire()) emu.x.key(32, 1); } return; }
   const c = codes(e); if (!c) return; e.preventDefault(); if (held.has(e.code)) return;
   if (c.length === 1 && SYM[machine].includes(String.fromCharCode(c[0])) && e.shiftKey) emu.x.key(machine === 'zx' ? 14 : 17, 0);
   held.set(e.code, c); c.forEach(k => emu.x.key(k, 1));
 });
 $('tv').addEventListener('keyup', e => {
   const d = ARROW[e.code] || (e.code === 'Space' && 'fire');
-  if (d) { src.key.delete(d); applyJoy(); if (d === 'fire' && !ownFire()) emu.x.key(32, 0); return; }
+  if (d) { dirKey(e.code, d, false); applyJoy(); if (d === 'fire' && !ownFire()) emu.x.key(32, 0); return; }
   held.get(e.code)?.forEach(k => emu.x.key(k, 0)); held.delete(e.code);
 });
-function release(all) { src.key.clear(); if (all !== false) src.pad.clear(); if (emu) { held.forEach(c => c.forEach(k => emu.x.key(k, 0))); if (!src.pad.has('fire')) emu.x.key(32, 0); } held.clear(); applyJoy(); }
+function release(all) { padKeys.clear(); src.key.clear(); if (all !== false) src.pad.clear(); if (emu) { held.forEach(c => c.forEach(k => emu.x.key(k, 0))); if (!src.pad.has('fire')) emu.x.key(32, 0); } held.clear(); applyJoy(); }
 $('tv').addEventListener('blur', () => release(false));
 $('tv').addEventListener('pointerdown', () => { $('tv').focus({ preventScroll: true }); wakeAudio(); });
-$('joy').onchange = () => { const v = mode(); release(); if (game && game.own) { game.joy = v; dbPut('files', game.id, game).catch(() => {}); } else store.set('joy-' + machine, v); };
+// Keep the keyboard on the game: clicking a control or an empty spot must not leave the keys going nowhere
+document.addEventListener('click', e => { if (e.detail && emu && e.target.closest('.bar button, #quick, #kb, #tools, #pad')) $('tv').focus({ preventScroll: true }); });
+document.addEventListener('keydown', e => {
+  if (!emu || e.target !== document.body || e.code === 'Tab' || document.querySelector('dialog[open]')) return;
+  e.preventDefault(); $('tv').focus({ preventScroll: true }); $('tv').dispatchEvent(new KeyboardEvent('keydown', e));
+});
+$('joy').onchange = () => { setTimeout(() => $('tv').focus({ preventScroll: true })); const v = mode(); release(); if (game && game.own) { game.joy = v; dbPut('files', game.id, game).catch(() => {}); } else store.set('joy-' + machine, v); };
 
 // touch pad
 const upright = matchMedia('(orientation:portrait)'), turned = () => root.classList.contains('play') && upright.matches;
@@ -200,12 +209,13 @@ const cross = e => {
   if (turned()) [x, y] = root.classList.contains('flip') ? [-y, x] : [y, -x];
   ORDER.slice(0, 4).forEach(d => src.pad.delete(d));
   if (Math.hypot(x, y) > .1) { const a = (Math.round(Math.atan2(y, x) / (Math.PI / 4)) + 8) % 8; if ([7, 0, 1].includes(a)) src.pad.add('right'); if ([1, 2, 3].includes(a)) src.pad.add('down'); if ([3, 4, 5].includes(a)) src.pad.add('left'); if ([5, 6, 7].includes(a)) src.pad.add('up'); }
-  applyJoy();
+  applyJoy(); lit();
 };
+const dirs = [...document.querySelectorAll('#dirs path')], lit = () => { const now = ['left', 'right', 'up', 'down'].filter(d => src.pad.has(d)).join(' '); dirs.forEach(p => p.classList.toggle('on', p.dataset.d === now)); };
 const grab = (el, e) => { try { el.setPointerCapture(e.pointerId); } catch {} };
 $('cross').onpointerdown = e => { crossId = e.pointerId; grab($('cross'), e); pick(); cross(e); };
 $('cross').onpointermove = e => { if (e.pointerId === crossId) cross(e); };
-$('cross').onpointerup = $('cross').onpointercancel = e => { if (e.pointerId !== crossId) return; crossId = null; ORDER.slice(0, 4).forEach(d => src.pad.delete(d)); applyJoy(); };
+$('cross').onpointerup = $('cross').onpointercancel = e => { if (e.pointerId !== crossId) return; crossId = null; ORDER.slice(0, 4).forEach(d => src.pad.delete(d)); applyJoy(); lit(); };
 const fireKey = v => { if (!emu) return; v ? src.pad.add('fire') : src.pad.delete('fire'); applyJoy(); if (!ownFire()) emu.x.key(32, v); };
 $('fire').onpointerdown = e => { fireId = e.pointerId; grab($('fire'), e); pick(); fireKey(1); };
 $('fire').onpointerup = $('fire').onpointercancel = e => { if (e.pointerId === fireId) { fireId = null; fireKey(0); } };
@@ -247,7 +257,7 @@ function drawKb() {
 }
 
 function drawQuick() {
-  const ks = !game ? [] : game.own ? (machine === 'zx' ? [['1', 49], ['2', 50], ['3', 51], ['S', 115], ['Space', 32], ['Enter', 13]] : [['Space', 32], ['F1', 241], ['F3', 243], ['Enter', 13]]) : game.keys || [];
+  const ks = !game ? [] : game.own ? (machine === 'zx' ? [['1', 49], ['2', 50], ['3', 51], ['J', 106], ['K', 107], ['S', 115], ['Space', 32], ['Enter', 13]] : [['Stop', 3], ['Space', 32], ['F1', 241], ['F3', 243], ['F5', 245], ['F7', 247], ['Del', 1], ['Enter', 13]]) : game.keys || [];
   $('quick').replaceChildren(...ks.map(([t, c]) => { const b = document.createElement('button'); b.textContent = t; b.onpointerdown = e => { e.preventDefault(); emu.x.key(c, 1); }; b.onpointerup = b.onpointercancel = b.onpointerleave = () => emu.x.key(c, 0); return b; }));
 }
 
@@ -288,9 +298,10 @@ function loop(t) {
       const b = $('msg').querySelector('b'); if (b) b.style.width = Math.round((emu.tape ? emu.tapeProgress() : .5) * 100) + '%';
       wasBusy = true; paint(); return;
     }
-    if (wasBusy) { wasBusy = false; root.classList.remove('load'); if (emu.note) say(emu.note, 5000); else say(''); }
+    if (wasBusy) { wasBusy = false; root.classList.remove('load'); if (emu.note) { say(emu.note, 9000); emu.note = ''; } else say(''); }
     acc += dt; let n = 0; while (acc >= 20 && n++ < 4) { acc -= 20; emu.frame(); play(emu.audio()); } if (acc > 80) acc = 0;
     if (n) paint();
+    if (emu.note) { say(emu.note, 9000); emu.note = ''; }
   } catch (e) { crash(e); }
 }
 
@@ -314,7 +325,7 @@ async function start(g) {
   try {
     release(); await fresh(); const d = g.data instanceof Uint8Array ? g.data : un64(g.data), m = Emu.machineOf(g.file, d);
     if (!m) throw Error('Okänt filformat: ' + g.file);
-    game = g; face(m); emu.load(g.file, d); emu.busy = emu.queue.length > 0; wasBusy = false; now(g.title, g.by, g.hint || 'Pilarna och mellanslag är styrspak. Byt läge i menyn om spelet inte svarar.');
+    game = g; face(m); emu.load(g.file, d); emu.busy = emu.queue.length > 0; wasBusy = false; now(g.title, g.by, g.hint || (m === 'zx' ? 'Har spelet en meny, välj Kempston där först, ofta med J eller 2. Sedan styr du med pilarna och mellanslag.' : 'Pilarna och mellanslag är styrspak. Svarar spelet inte, byt till port 1.'));
     unpause(); list(); if (phone.matches) { play_(true); if (g.kb) say('Tangentbordet finns under ABC.', 4000); } $('tv').focus({ preventScroll: true });
     if (!root.classList.contains('play')) if ($('tv').getBoundingClientRect().top < 0 || innerWidth < 861) $('tv').scrollIntoView({ block: 'start' });
   } catch (e) { fail(g.title + ': ' + e.message); }
@@ -351,7 +362,7 @@ async function addFiles(fs) {
         own = own.filter(o => o.id !== g.id); own.push(g); first ??= g; count++;
         try { await dbPut('files', g.id, g); if (!await dbp) unsaved = true; } catch { unsaved = true; }
       }
-      for (const t of info.states) { const d = ps.find(p => p.name === t.file); if (d) { any = true; try { await dbPut('states', t.id, { ver: t.ver, m: t.m, d: d.data }); states++; } catch { unsaved = true; } } }
+      for (const t of info.states) { const d = ps.find(p => p.name === t.file); if (d) { any = true; try { await dbPut('states', t.id, { ver: t.ver, m: t.m, d: d.data, cart: t.cart }); states++; } catch { unsaved = true; } } }
       if (!any) bad.push(f.name);
     } catch (e) { bad.push(f.name + ' (' + e.message + ')'); }
   }
@@ -374,7 +385,7 @@ $('b-kb').onclick = $('p-kb').onclick = () => showKb($('kb').hidden);
 addEventListener('keydown', e => { if (e.code === 'Escape' && root.classList.contains('play') && !phone.matches) play_(false); });
 const slot = () => game ? game.id : 'basic:' + machine, VER = 'v' + CORE.wasm.length;
 $('b-save').onclick = async () => { if (emu.busy) return say('Vänta tills spelet har laddat.'); try { if (!await dbp) throw 0; await dbPut('states', slot(), { ver: VER, ...emu.save() }); say('Läget är sparat.'); } catch { say('Webbläsaren kunde inte spara läget.'); } $('tv').focus({ preventScroll: true }); };
-$('b-load').onclick = async () => { const s = await dbGet('states', slot()).catch(() => 0); if (!s) return say('Det finns inget sparat läge för det här spelet.'); if (s.ver !== VER || !emu.restore(s)) return say('Läget sparades i en äldre version och går inte att ladda.'); emu.busy = false; release(); unpause(); say('Läget är laddat.'); $('tv').focus({ preventScroll: true }); };
+$('b-load').onclick = async () => { const s = await dbGet('states', slot()).catch(() => 0); if (!s) return say('Det finns inget sparat läge för det här spelet.'); if (!emu.restore(s)) return say('Läget sparades i en äldre version och går inte att ladda.'); emu.busy = false; release(); unpause(); say('Läget är laddat.'); $('tv').focus({ preventScroll: true }); };
 $('find').oninput = list;
 $('files').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await addFiles(f); };
 addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]); });
