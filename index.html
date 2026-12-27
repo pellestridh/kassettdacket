@@ -41,6 +41,7 @@ main{padding-top:18px;display:grid;grid-template-columns:minmax(0,1fr) minmax(28
 #pad{display:none;justify-content:space-between;align-items:center;margin-top:14px;user-select:none;-webkit-user-select:none;touch-action:none}
 @media(pointer:coarse){#pad{display:flex}}
 #cross{width:156px;height:156px;border-radius:50%;background:var(--case2);box-shadow:inset 0 2px 6px #000,0 1px 0 #ffffff26}#cross svg{width:100%;height:100%;display:block}
+#rep{margin-top:16px;padding:14px;background:var(--case2);border-radius:10px}#rep p{margin:0 0 10px}#rep pre{margin:0 0 12px;white-space:pre-wrap;overflow-wrap:anywhere;font:13px/1.5 ui-monospace,Menlo,monospace}
 #dirs path.on{fill:var(--hot)}
 #fire{width:112px;height:112px;border-radius:50%;background:#d8202a;color:#fff;font:400 15px "Press Start 2P",monospace;box-shadow:inset 0 3px 0 #ffffff55,0 6px 0 #6d0c12}
 #fire:active{box-shadow:inset 0 1px 0 #ffffff33,0 2px 0 #6d0c12;transform:translateY(4px)}
@@ -75,10 +76,11 @@ html.play #quick{display:grid;grid-template-columns:1fr 1fr;align-content:start;
  <div id="pad"><div id="cross" aria-label="Styrkors"><svg viewBox="0 0 100 100"><g fill="var(--key)" stroke="var(--line)"><path d="M36 8h28v28h28v28H64v28H36V64H8V36h28z"/></g><g id="dirs" fill="var(--ink)"><path data-d="up" d="M50 12l9 12H41z"/><path data-d="down" d="M50 88l9-12H41z"/><path data-d="left" d="M12 50l12-9v18z"/><path data-d="right" d="M88 50l-12-9v18z"/><path data-d="left up" d="M20 20h13L20 33z"/><path data-d="right up" d="M80 20H67l13 13z"/><path data-d="left down" d="M20 80h13L20 67z"/><path data-d="right down" d="M80 80H67l13-13z"/></g></svg></div><button id="fire">Eld</button></div>
  <div id="kb" hidden></div>
  </div>
+ <div id="rep" hidden><p>Fungerar inte spelet? Ta en skärmbild av det här när spelet har hängt sig, eller kopiera texten.</p><pre id="rep-t"></pre><button id="rep-c">Kopiera</button> <button id="rep-x">Stäng rapporten</button></div>
  <div id="now"><h2 id="n-t">Spectrum 48K</h2><span id="n-b"></span><p id="n-h">Lägg till och välj ett spel i listan, eller skriv egna program i BASIC.</p></div>
  <div class="bar">
   <button id="b-pause" aria-pressed="false">Paus</button><button id="b-reset">Starta om</button><button id="b-save">Spara läge</button><button id="b-load">Ladda läge</button>
-  <button id="b-sound" aria-pressed="true">Ljud</button><button id="b-full">Helskärm</button><button id="b-kb" aria-pressed="false">Tangentbord</button>
+  <button id="b-sound" aria-pressed="true">Ljud</button><button id="b-full">Helskärm</button><button id="b-kb" aria-pressed="false">Tangentbord</button><button id="b-rep">Felrapport</button>
   <label for="joy">Pilar och mellanslag <select id="joy"></select></label>
  </div>
 </section>
@@ -386,6 +388,9 @@ addEventListener('keydown', e => { if (e.code === 'Escape' && root.classList.con
 const slot = () => game ? game.id : 'basic:' + machine, VER = 'v' + CORE.wasm.length;
 $('b-save').onclick = async () => { if (emu.busy) return say('Vänta tills spelet har laddat.'); try { if (!await dbp) throw 0; await dbPut('states', slot(), { ver: VER, ...emu.save() }); say('Läget är sparat.'); } catch { say('Webbläsaren kunde inte spara läget.'); } $('tv').focus({ preventScroll: true }); };
 $('b-load').onclick = async () => { const s = await dbGet('states', slot()).catch(() => 0); if (!s) return say('Det finns inget sparat läge för det här spelet.'); if (!emu.restore(s)) return say('Läget sparades i en äldre version och går inte att ladda.'); emu.busy = false; release(); unpause(); say('Läget är laddat.'); $('tv').focus({ preventScroll: true }); };
+$('b-rep').onclick = () => { if (!emu) return; try { $('rep-t').textContent = emu.report(game ? game.file : NAMES[machine]) + '\nApp ' + VER; } catch (e) { $('rep-t').textContent = 'Emulatorn har kraschat: ' + e.message; } $('rep').hidden = false; $('rep').scrollIntoView({ block: 'nearest' }); };
+$('rep-x').onclick = () => $('rep').hidden = true;
+$('rep-c').onclick = async () => { try { await navigator.clipboard.writeText($('rep-t').textContent); $('rep-c').textContent = 'Kopierat'; } catch { $('rep-c').textContent = 'Ta en skärmbild i stället'; } setTimeout(() => $('rep-c').textContent = 'Kopiera', 2500); };
 $('find').oninput = list;
 $('files').onchange = async e => { const f = [...e.target.files]; e.target.value = ''; await addFiles(f); };
 addEventListener('dragover', e => e.preventDefault()); addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) addFiles([...e.dataTransfer.files]); });

@@ -4,7 +4,7 @@ class Emu {
   static async create(wasm, roms) {
     const e = new Emu();
     const nop = () => 0;
-    const imports = { env: { tape_trap: () => e._tapeTrap(), disk_load: () => e._diskLoad() },
+    const imports = { env: { tape_trap: () => e._tapeTrap(), disk_load: () => e._diskLoad(), drive_call: a => e._driveCall(a) },
       wasi_snapshot_preview1: new Proxy({}, { get: () => nop }) };
     const { instance } = await WebAssembly.instantiate(wasm, imports);
     e.x = instance.exports;
@@ -18,8 +18,8 @@ class Emu {
   put(bytes) { const p = this.x.alloc(bytes.length + 16); this.mem.set(bytes, p); return p; }
 
   boot(machine) {            // 'zx' or 'c64'
-    this.machine = machine; this.tape = null; this.disk = null; this.queue = []; this.busy = false; this.note = '';
-    this.x.boot(machine === 'zx' ? 0 : 1, this.rate);
+    this.machine = machine; this.tape = null; this.disk = null; this.queue = []; this.busy = false; this.note = ''; this.drive = null; this.log = [];
+    this.x.boot(machine === 'zx' ? 0 : 1, this.rate); this.x.set_drive(0);
   }
   frame() {                  // one 50 Hz frame
     const q = this.queue[0];
@@ -63,7 +63,7 @@ class Emu {
     let prg = bytes;
     if (ext === 'p00') prg = bytes.slice(26);
     if (ext === 't64') prg = Emu.t64(bytes);
-    if (ext === 'd64') { this.disk = Emu.d64(bytes); const f = this.disk.find(f => f.type === 2); if (!f) throw Error('Hittade inget program på disketten.'); prg = f.data; }
+    if (ext === 'd64') { this.disk = Emu.d64(bytes); this.drive = new Drive(bytes, this.disk, t => this.log.push(t)); this.x.set_drive(1); const f = this.disk.find(f => f.type === 2); if (!f) throw Error('Hittade inget program på disketten.'); prg = f.data; }
     this._prg(prg);
   }
   _prg(prg) {
@@ -139,10 +139,46 @@ class Emu {
     const n = pk(0xB7), at = pk(0xBB) | pk(0xBC) << 8; let name = []; for (let i = 0; i < n; i++) name.push(pk(at + i));
     const c = name.indexOf(0x3A); if (c >= 0) name = name.slice(c + 1);
     const hit = f => { for (let i = 0; i < name.length; i++) { if (name[i] === 0x2A) return true; if (name[i] !== 0x3F && name[i] !== f.name[i]) return false; } return f.name.length === name.length; };
-    const f = this.disk.find(f => f.type === 2 && hit(f)); if (!f) return 2;
+    const f = this.disk.find(f => f.type === 2 && hit(f)); this.log.push('LOAD ' + String.fromCharCode(...name) + (f ? '' : ' (finns inte)')); if (!f) return 2;
     const d = f.data, x = this.x.creg(1), y = this.x.creg(2); let a = pk(0xB9) ? d[0] | d[1] << 8 : x | y << 8;
     for (let i = 2; i < d.length; i++) this.x.poke(a++ & 0xFFFF, d[i]);
     this.x.poke(0xAE, a & 255); this.x.poke(0xAF, a >> 8 & 255); return 1;
+  }
+
+  _driveCall(a) {
+    const x = this.x, A = x.creg(0), X = x.creg(1), pk = n => x.peek(n), st = v => x.poke(0x90, v), d = this.drive; if (!d) return -1;
+    const open = d.files, dev = v => (v & 31) >= 8;
+    const read = sa => { const [b, end] = d.read(sa); st(end ? 0x40 : 0); return b; };
+    if (d.wantsCode && !d.told) { d.told = true; this.note = 'Spelet vill köra egen kod i diskettstationen (snabbladdare), och det stöds inte. Pröva en .crt- eller .prg-version.'; }
+    switch (a) {
+      case 0xFFC0: { if (!dev(pk(0xBA))) return -1; const n = pk(0xB7), at = pk(0xBB) | pk(0xBC) << 8, sa = pk(0xB9) & 15; open.set(pk(0xB8), sa); st(0); d.open(sa, Array.from({ length: n }, (_, i) => pk(at + i))); return A; }
+      case 0xFFC3: if (!open.has(A)) return -1; d.close(open.get(A)); open.delete(A); return A;
+      case 0xFFC6: if (!open.has(X)) return -1; d.input = open.get(X); return A;
+      case 0xFFC9: if (!open.has(X)) return -1; d.output = open.get(X); return A;
+      case 0xFFCC: if (d.output != null) d.flush(d.output); d.input = d.output = null; return -1;
+      case 0xFFCF: case 0xFFE4: return d.input == null ? -1 : read(d.input);
+      case 0xFFD2: if (d.output == null) return -1; d.write(d.output, A); return A;
+      // serial bus level
+      case 0xFFB1: d.bus = dev(A) ? 'listen' : null; if (!d.bus) return -1; st(0); return A;
+      case 0xFFB4: d.bus = dev(A) ? 'talk' : null; if (!d.bus) return -1; st(0); return A;
+      case 0xFF93: if (d.bus !== 'listen') return -1; d.sa = A & 15; d.naming = (A & 0xF0) === 0xF0 ? [] : null; if ((A & 0xF0) === 0xE0) d.close(d.sa); return A;
+      case 0xFF96: if (d.bus !== 'talk') return -1; d.sa = A & 15; return A;
+      case 0xFFA8: if (d.bus !== 'listen') return -1; if (d.naming) d.naming.push(A); else d.write(d.sa, A); return A;
+      case 0xFFAE: if (d.bus !== 'listen') return -1; if (d.naming) d.open(d.sa, d.naming); else d.flush(d.sa); d.naming = null; d.bus = null; return A;
+      case 0xFFA5: if (d.bus !== 'talk') return -1; return read(d.sa);
+      case 0xFFAB: if (d.bus !== 'talk') return -1; d.bus = null; return A;
+    }
+    return -1;
+  }
+  // What a stuck game was doing, short enough for a screenshot
+  report(name) {
+    const x = this.x, h = (v, n = 2) => (v & (n === 4 ? 0xFFFF : 0xFF)).toString(16).toUpperCase().padStart(n, '0'), at = a => h(x.peek(a & 0xFFFF)), run = (a, n) => Array.from({ length: n }, (_, i) => at(a + i)).join(' '), v16 = a => h(x.peek(a) | x.peek(a + 1) << 8, 4);
+    if (this.machine === 'zx') { const pc = x.zreg(4); return [name, 'Spectrum', `PC ${h(pc, 4)} SP ${h(x.zreg(3), 4)}`, run(pc - 8, 24), this.tape ? `Band ${this.tape.pos}/${this.tape.blocks.length}` : ''].filter(Boolean).join('\n'); }
+    const c = x.cart_state(), v = new Int32Array(x.memory.buffer, c, 4), pcs = []; for (let i = 0; i < 12; i++) { x.run(40); x.audio_take(); pcs.push(h(x.creg(3), 4)); }
+    const pc = x.creg(3);
+    return [name, `C64 modul ${v[0]} banker ${v[1]} bank ${v[2]} läge ${v[3]}`, `A ${h(x.creg(0))} X ${h(x.creg(1))} Y ${h(x.creg(2))} port ${h(x.cpu_port())}`, 'PC ' + pcs.join(' '), run(pc - 8, 24),
+      `IRQ ${v16(0x314)} NMI ${v16(0x318)} FFFE ${v16(0xFFFE)}`, `D011 ${h(x.io_peek(0xD011))} D016 ${h(x.io_peek(0xD016))} D018 ${h(x.io_peek(0xD018))} DD00 ${h(x.io_peek(0xDD00))}/${h(x.io_peek(0xDD02))}`,
+      'ROM ' + Array.from({ length: 12 }, (_, i) => h(x.rom_call(i), 4)).join(' '), ...(this.ctape ? [`Band ${x.ctape_pos(0)}/${x.ctape_pos(1)} motor ${x.cmotor()} port ${h(x.ctape_pos(2))}`] : []), ...(this.log.length ? ['Disk: ' + this.log.slice(-8).join(' | ')] : [])].join('\n');
   }
 
   /* ---------- Spectrum tape ---------- */
@@ -247,6 +283,44 @@ class Emu {
       out.push({ name: name.split('/').pop(), data: how === 0 ? raw : new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer()) });
     }
     return out;
+  }
+}
+// A small stand-in for the disk drive: files, sector reads and the status channel, but no code running inside the drive.
+class Drive {
+  constructor(img, dir, log) { Object.assign(this, { img, dir, log, files: new Map(), ch: new Map(), cmd: [], input: null, output: null, bus: null, wantsCode: false }); this.status(0); }
+  status(code, t = 0, s = 0) { const two = n => String(n).padStart(2, '0'); this.ch.set(15, { data: [...`${two(code)},${{ 0: ' OK', 62: 'FILE NOT FOUND', 66: 'ILLEGAL TRACK OR SECTOR', 73: 'CBM DOS V2.6 1541' }[code]},${two(t)},${two(s)}\r`].map(c => c.charCodeAt(0)), pos: 0 }); }
+  static text(b) { return String.fromCharCode(...b.map(c => c >= 0xC1 && c <= 0xDA ? c - 0x80 : c)); }
+  open(sa, name) {
+    if (sa === 15) { if (name.length) this.command(name); return; }
+    if (!name.length) return;
+    if (name[0] === 0x23) { this.ch.set(sa, { data: new Array(256).fill(0), pos: 0, buffer: true }); this.log('OPEN #'); return; }
+    let n = name; const c = n.indexOf(0x3A); if (c >= 0) n = n.slice(c + 1); const comma = n.indexOf(0x2C), rest = comma >= 0 ? n.slice(comma) : []; if (comma >= 0) n = n.slice(0, comma);
+    if (rest.some(v => v === 0x57)) { this.ch.set(sa, { data: [], pos: 0, sink: true }); this.status(0); return; }      // writing is accepted and dropped
+    const hit = f => { for (let i = 0; i < n.length; i++) { if (n[i] === 0x2A) return true; if (n[i] !== 0x3F && n[i] !== f.name[i]) return false; } return f.name.length === n.length; };
+    const f = this.dir.find(hit); this.log('OPEN ' + Drive.text(n) + (f ? '' : ' (finns inte)'));
+    if (!f) { this.ch.delete(sa); this.status(62); } else { this.ch.set(sa, { data: f.data, pos: 0 }); this.status(0); }
+  }
+  close(sa) { if (sa !== 15) this.ch.delete(sa); }
+  read(sa) {                                                   // [byte, was it the last one]
+    const c = this.ch.get(sa); if (!c || !c.data.length) return [13, true];
+    const b = c.data[c.pos++] ?? 13, end = c.pos >= c.data.length;
+    if (sa === 15 && end) this.status(0); else if (c.buffer) c.pos &= 255;
+    return [b, end];
+  }
+  write(sa, b) { if (sa === 15) { this.cmd.push(b); if (b === 13) this.flush(15); } }
+  flush(sa) { if (sa === 15 && this.cmd.length) { const c = this.cmd; this.cmd = []; this.command(c); } }
+  command(b) {
+    const t = Drive.text(b).replace(/\r$/, ''), num = t.replace(/^(U1|UA|B-R|B-P)/, '').match(/\d+/g)?.map(Number) || [];
+    if (/^M-[WE]/.test(t) || /^(U[3-9]|&)/.test(t)) { if (!this.wantsCode) this.log(t.slice(0, 3) + ' (kod i stationen)'); this.wantsCode = true; return; }
+    this.log(t.replace(/[^ -~]/g, '.').slice(0, 24));
+    if (/^(U1|UA|B-R)/.test(t)) {
+      const [ch, , tr, se] = num, max = tr < 18 ? 21 : tr < 25 ? 19 : tr < 31 ? 18 : 17, c = this.ch.get(ch); if (!c) return;
+      if (!(tr >= 1 && tr <= 40 && se < max)) return this.status(66, tr, se);
+      let o = se; for (let i = 1; i < tr; i++) o += i < 18 ? 21 : i < 25 ? 19 : i < 31 ? 18 : 17;
+      c.data = Array.from(this.img.subarray(o * 256, o * 256 + 256)); c.pos = 0; this.status(0);
+    } else if (/^B-P/.test(t)) { const c = this.ch.get(num[0]); if (c) c.pos = num[1] & 255; }
+    else if (/^(UI|UJ|U:|U9)/.test(t)) this.status(73);
+    else this.status(0);
   }
 }
 if (typeof module !== 'undefined') module.exports = Emu;
